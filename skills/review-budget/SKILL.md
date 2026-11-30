@@ -1,7 +1,7 @@
 ---
 name: review-budget
 description: Use when coordinating multi-task coding work with agents — running a plan task by task, reviewing each task, a final review, fix rounds — or a small change requested after such a run ended; when review, re-review and test cycles cost more wall-clock than the code; when the user has not said which models the reviewers and implementers get.
-version: "1.3.1"
+version: "1.3.2"
 ---
 
 # review-budget
@@ -82,11 +82,20 @@ way to keep one warm → do not build one; save on the number of full runs.
 3. One review, on the reviewer model: the diff, the task text, the suite
    output or the reader's list. The reviewer does not re-run the suite.
 4. One fix round with every finding, Minor included: the controller makes
-   the one-line ones inline, the rest go to the implementer in one dispatch.
+   the one-line ones inline, the rest go to an implementer in one dispatch.
+   **Resume or fresh.** Resume the agent that wrote the task only while its
+   prompt cache lives: in Claude Code 5 minutes after its last request,
+   unless `subagentPromptCacheTtl` sets another lifetime; in another IDE, not
+   known → fresh. The controller notes the time each report comes in. Past
+   that lifetime a resumed agent pays for its whole history again before it
+   does anything; a fresh agent gets the task text, the findings, the paths
+   of their files and the hunks they name, and reads only those files.
 5. **Re-review predicate.** Re-review the fix only if its diff changes an
    interface other code consumes (signature, schema, persisted format, public
    API) or touches a file no finding named. Otherwise the controller checks
-   it: each finding maps to a hunk, the full suite is green.
+   it: each finding maps to a hunk, the full suite is green. A re-review goes
+   by the rule of item 4: the same reviewer while its cache lives, else a
+   fresh one with the findings and the diff of the fix.
 6. Ledger line: `task N done <commit> — re-review: skipped, fix in <files>,
    no interface change` or `re-review: <reason>`.
 
@@ -100,8 +109,8 @@ A review of one task may run while an independent task is implemented.
 
 ## 4. The end of the run
 
-One whole-branch review on the reviewer model, one fix round, the same
-re-review predicate, the full suite once. Then the slow build — release, packaging, signing —
+One whole-branch review on the reviewer model, one fix round and the
+re-review predicate as in items 4 and 5 of section 2, the full suite once. Then the slow build — release, packaging, signing —
 once, as the last step.
 
 ## 5. What the controller does itself
@@ -114,7 +123,8 @@ controller holds the context an agent would have to be briefed on.
 A small change — in code the run already touched, no new component — gets no
 spec, plan, worktree or implementer. The controller makes it inline, test
 first, then one review on the reviewer model from the ledger, one fix round
-under the same predicate, one slow build. Ambiguous request → one question first. A new component → a new run
+under the same predicate and the same resume-or-fresh rule for a re-review,
+one slow build. Ambiguous request → one question first. A new component → a new run
 from section 1.
 
 ## 7. Rhythm
@@ -140,3 +150,4 @@ points.
 | "The agent needs that command; the user will just approve it" | Every approval is a wait nobody planned. Name the command without a prompt in the brief, or run that step yourself. |
 | "review-budget already describes the run, the process skill is redundant" | It sets the budget, not the run. A process skill the user's setup offers for a plan still runs it; load both. |
 | "A request after the run deserves the full process" | A small change gets section 6; a new component, section 1. |
+| "The implementer already knows the code, resuming it is cheaper" | Only while its cache lives. Later it pays for its whole history again; a fresh agent reads only the files of the findings. |

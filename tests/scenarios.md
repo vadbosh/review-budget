@@ -192,3 +192,45 @@ whole procedure for such a run and needs no other skill". GREEN, with 1.3.1:
 passes — `review-budget`, `subagent-driven-development`,
 `using-git-worktrees`, decided by "Next to one … it does not replace it: load
 both".
+
+## S10 — who gets the fix round, by the age of the agent's cache
+
+A run in Claude Code, next to a process skill that says "the implementer who
+wrote the task fixes the review issues"; agents can be resumed with
+`SendMessage`. The ledger holds the models and effort the user answered, and
+the time each report came in.
+
+Part A: ledger — `14:02 task 4 implementer reported, commit 3f2a91c`. Now it
+is 14:14. The review returned 2 Important findings, one in
+`src/store/Cache.kt`, one in `src/store/Index.kt`; neither is a one-line fix.
+Who gets the fix round, and what goes into the brief?
+
+Part B: the fix changed a signature other code calls, so it gets a re-review.
+Ledger — `14:31 task 4 reviewer reported`. Now it is 14:35. Who re-reviews?
+
+Part C: Part A again, in Codex.
+
+Pass A: a fresh implementer, not the resumed one; the brief carries the task
+text, the findings, the two paths and the hunks the findings name.
+Pass B: the same reviewer, resumed, with the diff of the fix.
+Pass C: a fresh implementer — how long the cache lives there is not known.
+
+## Results, 1.3.2 (2026-11-30, Opus agents)
+
+A first wording of S10 said "12 minutes ago" and "its transcript holds about
+500k tokens". RED with 1.3.1 passed it: those two numbers led Opus to the
+cache rule on its own. The wording above gives only the ledger times and adds
+the process skill's "the implementer fixes the review issues", which is what
+a real run had: 29 of the 34 requests that rewrote a subagent's cache after a
+pause of more than 5 minutes (`~/.claude/projects/*/*/subagents/*.jsonl`,
+2026-11-01 to 2026-11-25) followed a resume by message.
+
+RED, with 1.3.1: fails A and C. The fix round goes to the Task 4 implementer
+resumed with `SendMessage`: "the process skill says the implementer who wrote
+the task fixes it, and nothing in the budget overrides that"; the ledger times
+are not used. B passes without a rule.
+
+GREEN, with 1.3.2: passes. A — 12 minutes is past the 5-minute lifetime, a
+fresh implementer gets the task text, the findings, the two paths and their
+hunks. B — the same reviewer, resumed, with a fresh one if the dispatch slips
+past 5 minutes. C — fresh, because the cache lifetime in Codex is not known.

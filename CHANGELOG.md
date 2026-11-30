@@ -6,6 +6,24 @@ is tagged at the commit that introduced it.
 Releasing, in one commit: bump `version:`, add the section here, commit, then
 `./release.sh tag` and `git push --tags origin`. A tag is not moved afterwards.
 
+## 1.3.2 — 2026-11-30
+
+- **A fix round goes to a fresh agent once the old one's cache has expired.**
+  The skill said the rest of the findings "go to the implementer", and the
+  controller resumed the agent that wrote the task. In Claude Code a
+  subagent's prompt cache lives 5 minutes after its last request, unless
+  `subagentPromptCacheTtl` sets another lifetime. A resume after that writes
+  the agent's whole history into the cache again before it does anything. On
+  this machine, 2026-11-01 to 2026-11-25, 29 resumes rewrote 5.2M tokens,
+  230–318k each. Now the old agent is resumed only while its cache lives;
+  otherwise a fresh one gets the task text, the findings, their paths and
+  hunks. In another IDE the lifetime is not known, so the agent is fresh. A
+  re-review follows the same rule, in each task, at the end of the run and
+  after it.
+- **The cache lifetime of the agents is not raised to an hour.** A 1-hour
+  cache write costs 1.6 times a 5-minute one, for every write of every agent,
+  not only for the rewrites.
+
 ## 1.3.1 — 2026-11-12
 
 - **The skill no longer displaces a process skill.** The opening said "this
