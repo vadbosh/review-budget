@@ -65,13 +65,20 @@ git clone https://github.com/vadbosh/review-budget
 cd review-budget
 ./install.sh            # every assistant found under ~/.claude, ~/.codex, ~/.config/opencode
 ./install.sh --dry-run  # show what would be written
-./install.sh --no-rule  # the skill only, without the trigger rule
+./install.sh --no-rule  # the skill only, without the trigger rule or the hook
+./install.sh --no-hook  # the skill and the rule, without the hook
 ```
 
 The installer also adds a trigger rule, `rules/review-budget-trigger.md`. It
 tells the assistant to load the skill whenever work goes through agents, also
 when another process skill was loaded first. Without the rule, say
 `/review-budget` (`$review-budget` in Codex) before a run.
+
+In Claude Code the installer also adds a `PostToolUse` hook on the `Skill`
+tool to `~/.claude/settings.json`. When `subagent-driven-development` or
+`executing-plans` loads and review-budget has not, the hook says so next to the
+tool result. The rule is read once, at the start of a session; the hook fires
+at the moment a plan starts. Codex and Opencode get the rule only.
 
 ## Models by assistant
 

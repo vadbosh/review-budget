@@ -1,7 +1,18 @@
 #!/usr/bin/env python3
-"""Install the review-budget trigger rule into one assistant.
+"""Install the review-budget trigger rule into one assistant, and in Claude
+Code the process-skill hook.
 
-    wire.py <claude|opencode|codex> --src <repo> [--dry-run]
+    wire.py <claude|opencode|codex> --src <repo> [--dry-run] [--no-hook]
+
+The hook runs skills/review-budget/scripts/process-skill-hook.py after the
+Skill tool and says so when subagent-driven-development or executing-plans
+loads without review-budget:
+
+  claude    ~/.claude/settings.json  hooks.PostToolUse, matcher Skill
+
+Codex and Opencode get no hook: Codex reads a SKILL.md through exec, and
+Opencode's skill loading was not observed here, so neither has a call this
+hook could be tested against.
 
   claude    ~/.claude/rules/review-budget-trigger.md
   opencode  ~/.config/opencode/instructions/review-budget-trigger.md
@@ -32,8 +43,13 @@ BACKUP_DIR = os.environ.get("REVIEW_BUDGET_BACKUP_DIR") or os.path.join(
     "review-budget-backups")
 DRY = False
 
+HOOK_SCRIPT = "process-skill-hook.py"
+
 IDE = {
-    "claude": {"home": f"{H}/.claude", "rule_dir": f"{H}/.claude/rules"},
+    "claude": {"home": f"{H}/.claude", "rule_dir": f"{H}/.claude/rules",
+               "hooks_file": f"{H}/.claude/settings.json",
+               "matcher": "Skill",
+               "check": f"{H}/.claude/skills/review-budget/scripts/{HOOK_SCRIPT}"},
     "opencode": {"home": f"{H}/.config/opencode",
                  "rule_dir": f"{H}/.config/opencode/instructions",
                  "config": f"{H}/.config/opencode/opencode.json"},
@@ -114,12 +130,46 @@ def wire_codex_ref(cfg):
         fh.write(("" if text.endswith("\n") or not text else "\n") + ref + "\n")
 
 
+def wire_hook(cfg):
+    """One PostToolUse entry running the hook; kept, never duplicated."""
+    path, cmd = cfg["hooks_file"], f"python3 {cfg['check']}"
+    data = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+    post = data.setdefault("hooks", {}).setdefault("PostToolUse", [])
+    for group in post:
+        for h in group.get("hooks", []):
+            if HOOK_SCRIPT in str(h.get("command", "")):
+                if h["command"] == cmd:
+                    return
+                say(f"update the process-skill hook path in {tilde(path)}")
+                if not DRY:
+                    backup(path)
+                    h["command"] = cmd
+                    _save_json(path, data)
+                return
+    say(f"add a PostToolUse process-skill hook to {tilde(path)}")
+    if DRY:
+        return
+    backup(path)
+    post.append({"matcher": cfg["matcher"], "hooks": [{
+        "type": "command", "command": cmd, "timeout": 10}]})
+    _save_json(path, data)
+
+
+def _save_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
 def main():
     global DRY
     ap = argparse.ArgumentParser()
     ap.add_argument("ide", choices=sorted(IDE))
     ap.add_argument("--src", required=True)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-hook", action="store_true")
     a = ap.parse_args()
     DRY = a.dry_run
     cfg = IDE[a.ide]
@@ -132,6 +182,8 @@ def main():
             wire_opencode_instruction(cfg)
         elif a.ide == "codex":
             wire_codex_ref(cfg)
+        if a.ide == "claude" and not a.no_hook:
+            wire_hook(cfg)
     except (OSError, ValueError) as exc:
         print(f"    ! {a.ide}: {exc} — not wired", file=sys.stderr)
         return 1

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Install the review-budget skill and its trigger rule — Linux / macOS.
+# Install the review-budget skill, its trigger rule and, in Claude Code, the
+# process-skill hook — Linux / macOS.
 #
-# The skill is Markdown and nothing else: no binary, no PATH entry,
-# no runtime. Installing it is a copy into each assistant's skills directory,
-# plus the trigger rule (rules/review-budget-trigger.md), wired by lib/wire.py.
+# The skill is Markdown plus one hook script: no binary, no PATH entry.
+# Installing it is a copy into each assistant's skills directory, plus the
+# trigger rule (rules/review-budget-trigger.md) and, in Claude Code, a
+# PostToolUse hook on the Skill tool, both wired by lib/wire.py.
 #
 #   ./install.sh                 install into every assistant found
 #   ./install.sh --dry-run       print what would happen, change nothing
-#   ./install.sh --no-rule       the skill only, without the trigger rule
+#   ./install.sh --no-rule       the skill only, without the rule or the hook
+#   ./install.sh --no-hook       the skill and the rule, without the hook
 #   ./install.sh --skills-dir D  install the skill into D, no rule
 #
 # Idempotent: re-running replaces only what changed. A file it overwrites is
@@ -40,11 +43,13 @@ backup_file() {
 
 DRY_RUN=0
 NO_RULE=0
+NO_HOOK=0
 SKILLS_DIR=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run)    DRY_RUN=1 ;;
         --no-rule)    NO_RULE=1 ;;
+        --no-hook)    NO_HOOK=1 ;;
         # An empty value must not fall back to auto-detection: a wrapper passing
         # an unset variable would install into every assistant on the machine.
         --skills-dir)
@@ -52,7 +57,7 @@ while [ $# -gt 0 ]; do
                 echo "--skills-dir needs a path" >&2; exit 2
             fi
             SKILLS_DIR="$2"; shift ;;
-        -h|--help)    sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
+        -h|--help)    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
     shift
@@ -167,7 +172,7 @@ done < <(detect_skill_dirs)
 # --skills-dir: a custom directory says nothing about which assistant reads it,
 # so there is no configuration to wire.
 if [ -z "$SKILLS_DIR" ] && [ "$NO_RULE" -eq 0 ]; then
-    say "── trigger rule ──"
+    say "── trigger rule and process-skill hook ──"
     if ! command -v python3 >/dev/null 2>&1; then
         warn "  python3 not found — rule not installed; the skill loads by its description or by name"
         rc=1
@@ -175,6 +180,7 @@ if [ -z "$SKILLS_DIR" ] && [ "$NO_RULE" -eq 0 ]; then
         for ide in claude opencode codex; do
             args=("$ide" --src "$SRC")
             [ "$DRY_RUN" -eq 1 ] && args+=(--dry-run)
+            [ "$NO_HOOK" -eq 1 ] && args+=(--no-hook)
             set +e
             python3 "$SRC/lib/wire.py" "${args[@]}"
             wrc=$?

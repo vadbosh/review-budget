@@ -6,6 +6,23 @@ is tagged at the commit that introduced it.
 Releasing, in one commit: bump `version:`, add the section here, commit, then
 `./release.sh tag` and `git push --tags origin`. A tag is not moved afterwards.
 
+## 1.4.0 — 2026-12-07
+
+- **A Claude Code hook for the moment a plan starts.** The installer adds a
+  `PostToolUse` hook on the `Skill` tool to `~/.claude/settings.json`. When
+  `subagent-driven-development` or `executing-plans` loads and the session
+  transcript shows no review-budget, the hook says so next to the tool result.
+  The trigger rule is read once, at the start or the resume of a session; in a
+  long session it sits far behind when the plan starts. The script is
+  `skills/review-budget/scripts/process-skill-hook.py`, its tests
+  `tests/test_hook.sh`. `--no-hook` installs the skill and the rule without it.
+- **Insurance, not a fix.** In the six agent runs in this machine's
+  transcripts since 2026-11-09, review-budget loaded before the first dispatch
+  every time: four times by the rule, twice because the user typed
+  `/review-budget` first. Codex and Opencode get no hook: Codex reads a
+  `SKILL.md` through `exec`, and Opencode's skill loading was not seen in its
+  database, so neither had a call to test a hook against.
+
 ## 1.3.2 — 2026-11-30
 
 - **A fix round goes to a fresh agent once the old one's cache has expired.**

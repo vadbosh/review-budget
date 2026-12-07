@@ -67,13 +67,21 @@ git clone https://github.com/vadbosh/review-budget
 cd review-budget
 ./install.sh            # во все ассистенты, найденные в ~/.claude, ~/.codex, ~/.config/opencode
 ./install.sh --dry-run  # показать, что будет записано
-./install.sh --no-rule  # только skill, без правила-триггера
+./install.sh --no-rule  # только skill, без правила-триггера и хука
+./install.sh --no-hook  # skill и правило, без хука
 ```
 
 Установщик добавляет и правило-триггер `rules/review-budget-trigger.md`. По
 нему ассистент загружает skill всякий раз, когда работа идёт через агентов, —
 даже если первым загрузился другой skill процесса. Без правила наберите
 `/review-budget` (`$review-budget` в Codex) перед работой.
+
+В Claude Code установщик добавляет ещё хук `PostToolUse` на инструмент `Skill`
+в `~/.claude/settings.json`. Если загрузился `subagent-driven-development` или
+`executing-plans`, а review-budget нет, хук сообщает об этом рядом с
+результатом инструмента. Правило читается один раз, в начале сессии; хук
+срабатывает в момент, когда начинается план. Codex и Opencode получают только
+правило.
 
 ## Модели в разных ассистентах
 
