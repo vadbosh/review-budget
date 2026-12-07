@@ -6,6 +6,14 @@ is tagged at the commit that introduced it.
 Releasing, in one commit: bump `version:`, add the section here, commit, then
 `./release.sh tag` and `git push --tags origin`. A tag is not moved afterwards.
 
+## 1.4.1 — 2026-12-07
+
+- **`__pycache__` does not ship.** The skill now holds a Python script, and a
+  `python3 -m py_compile` of it left `scripts/__pycache__/` in the skill
+  directory. `install.sh` copied it into all three assistants, and
+  `release.sh check` failed with "shipped files not in HEAD". Both now skip
+  `__pycache__`.
+
 ## 1.4.0 — 2026-12-07
 
 - **A Claude Code hook for the moment a plan starts.** The installer adds a

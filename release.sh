@@ -42,7 +42,7 @@ installed_dirs() {
 # added to the skill and forgotten in a hand-written list would let a copy
 # differ in that file and still be called a match.
 shipped() {
-    (cd "$SRC/skills/review-budget" && find . -type f ! -name '*.bak.*' \
+    (cd "$SRC/skills/review-budget" && find . -type f ! -name '*.bak.*' ! -path '*/__pycache__/*' \
         | sed 's|^\./||' | sort)
 }
 

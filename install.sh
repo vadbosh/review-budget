@@ -140,7 +140,7 @@ while read -r dir; do
     # missing from every install with nothing to say so.
     while read -r f; do
         install_file "$SRC/skills/review-budget/$f" "$dir/review-budget/$f"
-    done < <(cd "$SRC/skills/review-budget" && find . -type f ! -name '*.bak.*' \
+    done < <(cd "$SRC/skills/review-budget" && find . -type f ! -name '*.bak.*' ! -path '*/__pycache__/*' \
              | sed 's|^\./||' | sort)
 done < <(detect_skill_dirs)
 
