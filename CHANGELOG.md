@@ -6,6 +6,22 @@ is tagged at the commit that introduced it.
 Releasing, in one commit: bump `version:`, add the section here, commit, then
 `./release.sh tag` and `git push --tags origin`. A tag is not moved afterwards.
 
+## 1.6.0 — 2026-12-14
+
+- **The external-reviewer guard covers `claude -p` and runs in Codex.**
+  `codex-exec-guard.py` now also refuses `claude -p` / `claude --print`
+  without `--model` and `--effort`; its stdin is not checked, because
+  `claude -p` answered at once with stdin held open for 25 seconds. The guard
+  is wired into `~/.codex/hooks.json` as well (`PreToolUse`, `^Bash$`), so
+  Claude run from Codex is held to the same rule as Codex run from Claude
+  Code. Codex runs a new hook only after "Trust all and continue".
+- **A refusal is exit 2 with the reason on stderr**, the form both Claude
+  Code and Codex read; it was a Claude Code-only JSON `deny` before.
+- Checked live: in Claude Code and in Codex, `true || claude -p hi` was
+  refused with the reason. `claude -p` from Codex in its default sandbox is
+  refused by Codex itself (`approval request failed`): it needs the network
+  and writes to `~/.claude`.
+
 ## 1.5.0 — 2026-12-14
 
 - **One reviewer, external CLI included.** An external CLI such as

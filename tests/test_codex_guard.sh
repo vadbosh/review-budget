@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests of skills/review-budget/scripts/codex-exec-guard.py, the Claude Code
-# PreToolUse hook on Bash that refuses a `codex exec` / `codex review` run
-# which would hang on its stdin or fall back to Codex's default model or
-# effort.
+# PreToolUse hook on Bash that refuses an external reviewer run — `codex exec`,
+# `codex review`, `claude -p` — which would hang on its stdin or fall back to
+# its default model or effort.
 #
 #   bash tests/test_codex_guard.sh
 #
@@ -18,9 +18,11 @@ payload() {  # command
 }
 
 expect() {  # name want(deny|allow) command
-    local name="$1" want="$2" out got
-    out="$(payload "$3" | python3 "$GUARD" 2>/dev/null)"
-    if printf '%s' "$out" | grep -q '"permissionDecision": *"deny"'; then got=deny; else got=allow; fi
+    local name="$1" want="$2" out rc got
+    # A refusal is exit 2 with the reason on stderr: Claude Code and Codex
+    # both read it that way.
+    out="$(payload "$3" | python3 "$GUARD" 2>&1 >/dev/null)"; rc=$?
+    if [ "$rc" -eq 2 ] && [ -n "$out" ]; then got=deny; else got=allow; fi
     if [ "$got" = "$want" ]; then
         pass=$((pass + 1))
     else
@@ -57,13 +59,21 @@ expect "codex exec named in a heredoc body" allow "cat > /tmp/p.txt <<'EOF'
 Do not run codex exec yourself.
 EOF"
 expect "ps | rg for codex" allow "ps -eo pid,cmd | rg 'codex exec' | head -3"
+expect "claude -p at its defaults" deny "claude -p \"Review commit 29a8591\" > /tmp/r.log 2>&1"
+expect "claude --print, model only" deny "timeout 900 claude --print --model opus \"Review it\""
+expect "claude -p, effort only" deny "claude -p --effort high \"Review it\""
+expect "claude -p, model and effort" allow "claude -p --model opus --effort high \"Review it\" </dev/null > /tmp/r.log"
+expect "claude -p, --model= form" allow "claude -p --model=opus --effort=high \"x\""
+expect "claude without -p (interactive)" allow "claude --resume"
+expect "claude --version" allow "claude --version"
+expect "claude -p named in a quoted prompt" allow "codex exec $OK \"then run claude -p yourself\" </dev/null"
 expect "codex --version" allow "codex --version"
 expect "codex exec --help" allow "codex exec --help"
 expect "an ordinary command" allow "git status --short"
 expect "codex in a string only" allow "echo 'run codex exec later'"
 
 # Malformed input and other tools pass untouched, exit 0.
-out="$(printf 'not json' | python3 "$GUARD")"; rc=$?
+out="$(printf 'not json' | python3 "$GUARD" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: malformed input — exit $rc, out ${out:-<empty>}"; fi
 
 echo "codex-exec-guard: $pass passed, $fail failed"

@@ -6,7 +6,8 @@
 # Installing it is a copy into each assistant's skills directory, plus the
 # trigger rule (rules/review-budget-trigger.md) and, in Claude Code, a
 # PostToolUse hook (review-budget not loaded) and a PreToolUse hook on Bash
-# (codex exec without a closed stdin, model or effort), wired by lib/wire.py.
+# (codex exec, codex review, claude -p without a closed stdin, model or
+# effort) — the second one in Codex too — wired by lib/wire.py.
 #
 #   ./install.sh                 install into every assistant found
 #   ./install.sh --dry-run       print what would happen, change nothing

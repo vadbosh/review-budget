@@ -82,9 +82,15 @@ Three things count as that start: `subagent-driven-development` or
 `codex exec` or `codex review` starts a review from the shell. The rule is read once, at the start of a session; the
 hook fires at the moment the work starts.
 
-A second hook, `PreToolUse` on `Bash`, checks every `codex exec` and
-`codex review` call. It refuses one that would wait on an open stdin or fall
-back to Codex's default model or effort, and names what to add. Codex and Opencode get the rule only.
+A second hook, `PreToolUse` on `Bash`, checks every external reviewer call:
+`codex exec`, `codex review` and `claude -p`. It refuses one that would wait
+on an open stdin or fall back to the tool's default model or effort, and names
+what to add. Codex gets this hook too, in `~/.codex/hooks.json`; Codex runs a
+new hook only after "Trust all and continue" at its next start. Opencode gets
+the rule only.
+
+Running `claude -p` from Codex needs the network and writes to `~/.claude`, so
+in Codex's default sandbox it asks for approval.
 
 ## Models by assistant
 

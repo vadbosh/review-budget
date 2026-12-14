@@ -13,14 +13,14 @@ external reviewer (codex exec, codex review) starts from the shell:
   claude    ~/.claude/settings.json  hooks.PostToolUse, matcher Skill|Agent|Bash
 
 The second runs skills/review-budget/scripts/codex-exec-guard.py before Bash
-and refuses a codex exec / codex review run with an open stdin, or without an
-explicit model and effort:
+and refuses an external reviewer run (codex exec, codex review, claude -p)
+with an open stdin, or without an explicit model and effort:
 
   claude    ~/.claude/settings.json  hooks.PreToolUse, matcher Bash
+  codex     ~/.codex/hooks.json      hooks.PreToolUse, matcher ^Bash$
 
-Codex and Opencode get no hook: Codex reads a SKILL.md through exec, and
-Opencode's skill loading was not observed here, so neither has a call this
-hook could be tested against.
+Codex has no Skill or Agent tool, so it gets the second hook only. Opencode
+gets none: its skill and shell calls were not observed here.
 
   claude    ~/.claude/rules/review-budget-trigger.md
   opencode  ~/.config/opencode/instructions/review-budget-trigger.md
@@ -51,11 +51,14 @@ BACKUP_DIR = os.environ.get("REVIEW_BUDGET_BACKUP_DIR") or os.path.join(
     "review-budget-backups")
 DRY = False
 
-# (event, matcher, script in skills/review-budget/scripts)
-HOOKS = (
-    ("PostToolUse", "Skill|Agent|Bash", "process-skill-hook.py"),
-    ("PreToolUse", "Bash", "codex-exec-guard.py"),
-)
+# Per assistant: (event, matcher, script in skills/review-budget/scripts).
+# Codex has no Skill or Agent tool, so it gets the Bash guard only; Opencode
+# gets none (its skill and shell calls were not observed here).
+HOOKS = {
+    "claude": (("PostToolUse", "Skill|Agent|Bash", "process-skill-hook.py"),
+               ("PreToolUse", "Bash", "codex-exec-guard.py")),
+    "codex": (("PreToolUse", "^Bash$", "codex-exec-guard.py"),),
+}
 
 IDE = {
     "claude": {"home": f"{H}/.claude", "rule_dir": f"{H}/.claude/rules",
@@ -65,7 +68,9 @@ IDE = {
                  "rule_dir": f"{H}/.config/opencode/instructions",
                  "config": f"{H}/.config/opencode/opencode.json"},
     "codex": {"home": f"{H}/.codex", "rule_dir": f"{H}/.codex/memories",
-              "agents_md": f"{H}/.codex/AGENTS.md"},
+              "agents_md": f"{H}/.codex/AGENTS.md",
+              "hooks_file": f"{H}/.codex/hooks.json",
+              "scripts": f"{H}/.codex/skills/review-budget/scripts"},
 }
 
 
@@ -167,6 +172,9 @@ def wire_hook(cfg, event, matcher, script):
     entries.append({"matcher": matcher, "hooks": [{
         "type": "command", "command": cmd, "timeout": 10}]})
     _save_json(path, data)
+    if "codex" in path:
+        say("Codex runs a new hook only once trusted: at its next start choose "
+            "\"Trust all and continue\"")
 
 
 def _save_json(path, data):
@@ -196,8 +204,8 @@ def main():
             wire_opencode_instruction(cfg)
         elif a.ide == "codex":
             wire_codex_ref(cfg)
-        if a.ide == "claude" and not a.no_hook:
-            for event, matcher, script in HOOKS:
+        if not a.no_hook:
+            for event, matcher, script in HOOKS.get(a.ide, ()):
                 wire_hook(cfg, event, matcher, script)
     except (OSError, ValueError) as exc:
         print(f"    ! {a.ide}: {exc} — not wired", file=sys.stderr)
