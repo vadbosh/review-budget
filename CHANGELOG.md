@@ -6,6 +6,34 @@ is tagged at the commit that introduced it.
 Releasing, in one commit: bump `version:`, add the section here, commit, then
 `./release.sh tag` and `git push --tags origin`. A tag is not moved afterwards.
 
+## 1.5.0 — 2026-12-14
+
+- **One reviewer, external CLI included.** An external CLI such as
+  `codex exec` may be the reviewer when the user asks for one. It gets a model
+  and an effort like any reviewer, the model name from that CLI's own list,
+  both passed by the flags its `--help` lists. Its stdin is closed or is the
+  prompt: an open stdin made a background `codex exec` wait 9 minutes for
+  input. "No — X" replaces the running reviewer, which is stopped first; two
+  reviewers of one diff only when the user asks for both. Three rows in the
+  Rationalizations table name the excuses.
+- **The hook also fires without a process skill.** It now runs after `Skill`,
+  `Agent` and `Bash`, once per session, when review-budget is not loaded and
+  work through agents starts: a plan-execution skill loads, a reviewer,
+  implementer or fixer is dispatched, or `codex exec` / `codex review` starts.
+  `./install.sh` updates the matcher of an existing hook entry in place.
+- **A second hook refuses a `codex exec` that would hang or run at defaults.**
+  `PreToolUse` on `Bash` (`skills/review-budget/scripts/codex-exec-guard.py`,
+  tests `tests/test_codex_guard.sh`) denies a `codex exec` or `codex review`
+  call with an open stdin, or without `-m` / `-c model=…` and
+  `-c model_reasoning_effort=…`, and names what to add. Wrappers in front
+  (`timeout 900`, `nohup`, `env`) do not hide the call; a `codex exec` named
+  in a quoted string or a heredoc body passes. Both runs of 2026-12-14 would
+  have been refused: the first for all three, the restart with `< /dev/null`
+  for the model and the effort.
+- Found on 2026-12-14 in a session open since August: review-budget never
+  loaded, Codex started at its defaults, and "No — opus" got an Opus reviewer
+  added next to Codex instead of replacing it. Scenario S11.
+
 ## 1.4.1 — 2026-12-07
 
 - **`__pycache__` does not ship.** The skill now holds a Python script, and a

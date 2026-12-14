@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Install the review-budget skill, its trigger rule and, in Claude Code, the
-# process-skill hook — Linux / macOS.
+# Install the review-budget skill, its trigger rule and, in Claude Code, its
+# two hooks — Linux / macOS.
 #
-# The skill is Markdown plus one hook script: no binary, no PATH entry.
+# The skill is Markdown plus two hook scripts: no binary, no PATH entry.
 # Installing it is a copy into each assistant's skills directory, plus the
 # trigger rule (rules/review-budget-trigger.md) and, in Claude Code, a
-# PostToolUse hook on the Skill tool, both wired by lib/wire.py.
+# PostToolUse hook (review-budget not loaded) and a PreToolUse hook on Bash
+# (codex exec without a closed stdin, model or effort), wired by lib/wire.py.
 #
 #   ./install.sh                 install into every assistant found
 #   ./install.sh --dry-run       print what would happen, change nothing
 #   ./install.sh --no-rule       the skill only, without the rule or the hook
-#   ./install.sh --no-hook       the skill and the rule, without the hook
+#   ./install.sh --no-hook       the skill and the rule, without the hooks
 #   ./install.sh --skills-dir D  install the skill into D, no rule
 #
 # Idempotent: re-running replaces only what changed. A file it overwrites is
@@ -57,7 +58,7 @@ while [ $# -gt 0 ]; do
                 echo "--skills-dir needs a path" >&2; exit 2
             fi
             SKILLS_DIR="$2"; shift ;;
-        -h|--help)    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
+        -h|--help)    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
     shift
@@ -172,7 +173,7 @@ done < <(detect_skill_dirs)
 # --skills-dir: a custom directory says nothing about which assistant reads it,
 # so there is no configuration to wire.
 if [ -z "$SKILLS_DIR" ] && [ "$NO_RULE" -eq 0 ]; then
-    say "── trigger rule and process-skill hook ──"
+    say "── trigger rule and hooks ──"
     if ! command -v python3 >/dev/null 2>&1; then
         warn "  python3 not found — rule not installed; the skill loads by its description or by name"
         rc=1

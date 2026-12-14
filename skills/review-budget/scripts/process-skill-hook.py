@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
-"""Claude Code PostToolUse hook, matcher Skill: a plan-execution skill
-(subagent-driven-development, executing-plans) has just loaded and
-review-budget has not — say so next to the tool result.
+"""Claude Code PostToolUse hook, matcher Skill|Agent|Bash: work through agents
+has just started and review-budget is not loaded — say so next to the tool
+result, once per session.
+
+What counts as the start of such work:
+
+  Skill  a plan-execution skill loaded (subagent-driven-development,
+         executing-plans);
+  Agent  a dispatch whose description names a review, an implementation or a
+         fix;
+  Bash   an external reviewer run from the shell (`codex exec`, `codex review`).
 
 Why a hook and not only the trigger rule: the rule is text loaded once, at the
-start or the resume of a session. In a long session it sits far behind, and the
-process skill's own instructions drive the run; on 2026-11-14 a run of 16
-dispatches went without review-budget while the rule was in the context. The
-hook speaks at the moment the process skill loads.
+start or the resume of a session. In a long session it sits far behind. On
+2026-12-14 a session open since August started Codex and then an Opus agent on
+one review, both at their defaults, with the rule last seen three weeks
+earlier. The hook speaks at the moment the work starts.
 
 Input: the PostToolUse JSON on stdin. Output: hookSpecificOutput with
 additionalContext, or nothing. Whether review-budget is already loaded is read
 from the session transcript (transcript_path): a Skill call for it, or the user
-typing /review-budget. An unreadable transcript counts as not loaded — one
-extra note is cheaper than a run without the budget.
+typing /review-budget. The note itself in the transcript means it was shown
+already. An unreadable transcript counts as not loaded — one extra note is
+cheaper than a run without the budget.
 
 Exit status is always 0: the hook informs, it never blocks a tool call.
 """
@@ -22,24 +31,42 @@ import re
 import sys
 
 PROCESS = re.compile(r"(?:^|:)(subagent-driven-development|executing-plans)$")
-LOADED = ('"skill":"review-budget"', "<command-name>/review-budget</command-name>")
+DISPATCH = re.compile(r"\b(review|implement|fix)|ревью|реализ|исправ", re.I)
+EXTERNAL = re.compile(r"\bcodex\s+(exec|review)\b")
+MARK = "review-budget is not loaded in this session"
+SEEN = ('"skill":"review-budget"', "<command-name>/review-budget</command-name>",
+        MARK.replace(" ", ""))
 
 NOTE = (
-    "review-budget is not loaded in this session. The skill that just loaded "
-    "runs a plan with agents, and the review-budget trigger rule covers that "
-    "run: load review-budget next to it before the first dispatch (Skill "
-    "review-budget). The process skill keeps the order of tasks, the briefs and "
-    "the ledger; review-budget sets the number of reviews and fix rounds, when a "
-    "fix is re-reviewed, how often tests run, and which models and effort."
+    MARK + ". {what} — work through agents, which the review-budget trigger "
+    "rule covers: load review-budget (Skill review-budget) before the next "
+    "dispatch. It sets one review per task and its reviewer, the model and the "
+    "effort of every agent and external reviewer, the fix rounds and the test "
+    "runs; a process skill, if one runs, keeps the tasks, briefs and ledger."
 )
 
 
-def loaded(path):
+def started(data):
+    """What just started, in words, or None."""
+    tool, inp = data.get("tool_name"), data.get("tool_input") or {}
+    if tool == "Skill":
+        skill = str(inp.get("skill", ""))
+        return f"The skill {skill} just loaded" if PROCESS.search(skill) else None
+    if tool == "Agent":
+        desc = str(inp.get("description", ""))
+        return f"An agent was just dispatched: {desc}" if DISPATCH.search(desc) else None
+    if tool == "Bash":
+        if EXTERNAL.search(str(inp.get("command", ""))):
+            return "An external reviewer was just started from the shell (codex)"
+    return None
+
+
+def seen(path):
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 flat = line.replace(" ", "")
-                if any(mark.replace(" ", "") in flat for mark in LOADED):
+                if any(mark.replace(" ", "") in flat for mark in SEEN):
                     return True
     except (OSError, TypeError):
         return False
@@ -51,13 +78,13 @@ def main():
         data = json.load(sys.stdin)
     except ValueError:
         return 0
-    if not isinstance(data, dict) or data.get("tool_name") != "Skill":
+    if not isinstance(data, dict):
         return 0
-    skill = str((data.get("tool_input") or {}).get("skill", ""))
-    if not PROCESS.search(skill) or loaded(data.get("transcript_path")):
+    what = started(data)
+    if not what or seen(data.get("transcript_path")):
         return 0
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                             "additionalContext": NOTE}}))
+                                             "additionalContext": NOTE.format(what=what)}}))
     return 0
 
 

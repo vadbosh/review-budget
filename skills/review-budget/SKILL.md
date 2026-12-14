@@ -1,7 +1,7 @@
 ---
 name: review-budget
 description: Use when coordinating multi-task coding work with agents — running a plan task by task, reviewing each task, a final review, fix rounds — or a small change requested after such a run ended; when review, re-review and test cycles cost more wall-clock than the code; when the user has not said which models the reviewers and implementers get.
-version: "1.4.1"
+version: "1.5.0"
 ---
 
 # review-budget
@@ -81,6 +81,18 @@ way to keep one warm → do not build one; save on the number of full runs.
    "none" for the reader → the controller reads the log.
 3. One review, on the reviewer model: the diff, the task text, the suite
    output or the reader's list. The reviewer does not re-run the suite.
+   **One reviewer.** An external CLI — another assistant run from the shell,
+   such as `codex exec` — may be that reviewer when the user asks for one. It
+   gets a model and an effort like any reviewer: asked once if the user's
+   instructions do not name them, the model name taken from that CLI's own
+   model list, never guessed, and passed on its command line by the flags its
+   `--help` lists (`codex exec`: `-m`, `-c model_reasoning_effort=…`), never
+   left at its defaults. Its stdin is closed or is the prompt itself
+   (`codex exec … "<prompt>" </dev/null`, or `codex exec … - < prompt.txt`): an
+   open stdin is read to its end, and in the background that end never comes. The user replaces a reviewer ("no — opus") →
+   stop the running one (the agent, or the background process) before
+   starting the new one. A second reviewer of the same diff is a second
+   review: only when the user asks for both.
 4. One fix round with every finding, Minor included: the controller makes
    the one-line ones inline, the rest go to an implementer in one dispatch.
    **Resume or fresh.** Resume the agent that wrote the task only while its
@@ -150,4 +162,7 @@ points.
 | "The agent needs that command; the user will just approve it" | Every approval is a wait nobody planned. Name the command without a prompt in the brief, or run that step yourself. |
 | "review-budget already describes the run, the process skill is redundant" | It sets the budget, not the run. A process skill the user's setup offers for a plan still runs it; load both. |
 | "A request after the run deserves the full process" | A small change gets section 6; a new component, section 1. |
+| "Two reviewers, then compare — more coverage" | Two reviews of one diff is the loop this skill removes. One reviewer; both only when the user asks for both. |
+| "The user said 'no, X'; I'll add X and keep the first one running" | "No, X" replaces. Stop the running reviewer, then start X with its model and effort. |
+| "The external CLI picks a sensible model by itself" | Its default is nobody's choice. Model and effort go on its command line, as for any reviewer. |
 | "The implementer already knows the code, resuming it is cheaper" | Only while its cache lives. Later it pays for its whole history again; a fresh agent reads only the files of the findings. |

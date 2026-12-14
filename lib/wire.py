@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
 """Install the review-budget trigger rule into one assistant, and in Claude
-Code the process-skill hook.
+Code its two hooks.
 
     wire.py <claude|opencode|codex> --src <repo> [--dry-run] [--no-hook]
 
 The hook runs skills/review-budget/scripts/process-skill-hook.py after the
-Skill tool and says so when subagent-driven-development or executing-plans
-loads without review-budget:
+Skill, Agent and Bash tools and says so, once per session, when work through
+agents starts without review-budget: subagent-driven-development or
+executing-plans loads, a reviewer, implementer or fixer is dispatched, or an
+external reviewer (codex exec, codex review) starts from the shell:
 
-  claude    ~/.claude/settings.json  hooks.PostToolUse, matcher Skill
+  claude    ~/.claude/settings.json  hooks.PostToolUse, matcher Skill|Agent|Bash
+
+The second runs skills/review-budget/scripts/codex-exec-guard.py before Bash
+and refuses a codex exec / codex review run with an open stdin, or without an
+explicit model and effort:
+
+  claude    ~/.claude/settings.json  hooks.PreToolUse, matcher Bash
 
 Codex and Opencode get no hook: Codex reads a SKILL.md through exec, and
 Opencode's skill loading was not observed here, so neither has a call this
@@ -43,13 +51,16 @@ BACKUP_DIR = os.environ.get("REVIEW_BUDGET_BACKUP_DIR") or os.path.join(
     "review-budget-backups")
 DRY = False
 
-HOOK_SCRIPT = "process-skill-hook.py"
+# (event, matcher, script in skills/review-budget/scripts)
+HOOKS = (
+    ("PostToolUse", "Skill|Agent|Bash", "process-skill-hook.py"),
+    ("PreToolUse", "Bash", "codex-exec-guard.py"),
+)
 
 IDE = {
     "claude": {"home": f"{H}/.claude", "rule_dir": f"{H}/.claude/rules",
                "hooks_file": f"{H}/.claude/settings.json",
-               "matcher": "Skill",
-               "check": f"{H}/.claude/skills/review-budget/scripts/{HOOK_SCRIPT}"},
+               "scripts": f"{H}/.claude/skills/review-budget/scripts"},
     "opencode": {"home": f"{H}/.config/opencode",
                  "rule_dir": f"{H}/.config/opencode/instructions",
                  "config": f"{H}/.config/opencode/opencode.json"},
@@ -130,27 +141,30 @@ def wire_codex_ref(cfg):
         fh.write(("" if text.endswith("\n") or not text else "\n") + ref + "\n")
 
 
-def wire_hook(cfg):
-    """One PostToolUse entry running the hook; kept, never duplicated."""
-    path, cmd = cfg["hooks_file"], f"python3 {cfg['check']}"
+def wire_hook(cfg, event, matcher, script):
+    """One <event> entry running <script>; kept, never duplicated, its command
+    and matcher brought up to date in place."""
+    path = cfg["hooks_file"]
+    cmd = f"python3 {cfg['scripts']}/{script}"
     data = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
-    post = data.setdefault("hooks", {}).setdefault("PostToolUse", [])
-    for group in post:
+    entries = data.setdefault("hooks", {}).setdefault(event, [])
+    for group in entries:
         for h in group.get("hooks", []):
-            if HOOK_SCRIPT in str(h.get("command", "")):
-                if h["command"] == cmd:
+            if script in str(h.get("command", "")):
+                if h["command"] == cmd and group.get("matcher") == matcher:
                     return
-                say(f"update the process-skill hook path in {tilde(path)}")
+                say(f"update the {event} {script} hook in {tilde(path)}: matcher {matcher}")
                 if not DRY:
                     backup(path)
                     h["command"] = cmd
+                    group["matcher"] = matcher
                     _save_json(path, data)
                 return
-    say(f"add a PostToolUse process-skill hook to {tilde(path)}")
+    say(f"add a {event} {script} hook to {tilde(path)}")
     if DRY:
         return
     backup(path)
-    post.append({"matcher": cfg["matcher"], "hooks": [{
+    entries.append({"matcher": matcher, "hooks": [{
         "type": "command", "command": cmd, "timeout": 10}]})
     _save_json(path, data)
 
@@ -183,7 +197,8 @@ def main():
         elif a.ide == "codex":
             wire_codex_ref(cfg)
         if a.ide == "claude" and not a.no_hook:
-            wire_hook(cfg)
+            for event, matcher, script in HOOKS:
+                wire_hook(cfg, event, matcher, script)
     except (OSError, ValueError) as exc:
         print(f"    ! {a.ide}: {exc} — not wired", file=sys.stderr)
         return 1

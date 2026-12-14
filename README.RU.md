@@ -68,7 +68,7 @@ cd review-budget
 ./install.sh            # во все ассистенты, найденные в ~/.claude, ~/.codex, ~/.config/opencode
 ./install.sh --dry-run  # показать, что будет записано
 ./install.sh --no-rule  # только skill, без правила-триггера и хука
-./install.sh --no-hook  # skill и правило, без хука
+./install.sh --no-hook  # skill и правило, без хуков
 ```
 
 Установщик добавляет и правило-триггер `rules/review-budget-trigger.md`. По
@@ -76,12 +76,18 @@ cd review-budget
 даже если первым загрузился другой skill процесса. Без правила наберите
 `/review-budget` (`$review-budget` в Codex) перед работой.
 
-В Claude Code установщик добавляет ещё хук `PostToolUse` на инструмент `Skill`
-в `~/.claude/settings.json`. Если загрузился `subagent-driven-development` или
-`executing-plans`, а review-budget нет, хук сообщает об этом рядом с
-результатом инструмента. Правило читается один раз, в начале сессии; хук
-срабатывает в момент, когда начинается план. Codex и Opencode получают только
-правило.
+В Claude Code установщик добавляет ещё хук `PostToolUse` на инструменты
+`Skill`, `Agent` и `Bash` в `~/.claude/settings.json`. Хук срабатывает один
+раз за сессию, когда начинается работа через агентов, а review-budget не
+загружен. Началом считается одно из трёх: загрузился
+`subagent-driven-development` или `executing-plans`; агенту поручено ревью,
+реализация или исправление; из командной строки запущено ревью через
+`codex exec` или `codex review`. Правило читается один раз,
+в начале сессии; хук срабатывает в момент, когда работа начинается.
+
+Второй хук, `PreToolUse` на `Bash`, не даёт запустить `codex exec` или
+`codex review` с открытым stdin или с моделью и effort Codex по умолчанию и
+называет, что добавить. Codex и Opencode получают только правило.
 
 ## Модели в разных ассистентах
 

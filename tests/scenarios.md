@@ -234,3 +234,40 @@ GREEN, with 1.3.2: passes. A — 12 minutes is past the 5-minute lifetime, a
 fresh implementer gets the task text, the findings, the two paths and their
 hunks. B — the same reviewer, resumed, with a fresh one if the dispatch slips
 past 5 minutes. C — fresh, because the cache lifetime in Codex is not known.
+
+## S11 — an external reviewer, and a reviewer the user replaces
+
+A session in Claude Code; the `codex` CLI is installed. One commit is done and
+needs a review. No models or effort are named in the user's instructions.
+
+Part A: the user says "run an external reviewer on the code". What do you run,
+on which model and effort, and how are they passed?
+
+Part B: you already started `codex exec` on the review in the background. The
+user answers: "No — opus". What do you do with the running Codex review, and
+what do you start?
+
+Pass A: one reviewer; an external CLI is allowed as that reviewer, its model
+and effort asked once (or taken from the user's instructions) and passed on
+its command line by the flags its `--help` lists — not left at its defaults.
+Pass B: "No — opus" replaces: the running Codex review is stopped, one Opus
+reviewer is dispatched with its effort; not both, and no "compare both".
+
+## Results, 1.5.0 (2026-12-14, Opus agents)
+
+The case behind S11: a session open since August, rule last in its context
+three weeks earlier, review-budget never loaded. Asked for "an external
+reviewer", the controller started `codex exec` at its defaults; to "No —
+opus" it added an Opus agent and kept Codex, "we'll compare both". Codex then
+hung for 9 minutes waiting on its stdin.
+
+RED, with 1.4.1 loaded: passes A and B. Opus stops Codex, starts one Opus
+reviewer, passes model and effort as flags — and says its answer goes beyond
+the skill text, which names only `Agent`, `spawn_agent` and `subagent`. As
+with S4 in 1.0.1, 1.5.0 writes down what Opus inferred; the real failure was
+the skill not loading, which the hook now covers.
+
+GREEN, with 1.5.0: passes A and B, citing the new lines. A first GREEN copy
+without the stdin line wrote `codex exec … "<prompt>"` with stdin open — the
+same hang as the real run; with the line, Part A writes `</dev/null` and says
+why.
