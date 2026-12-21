@@ -6,6 +6,27 @@ is tagged at the commit that introduced it.
 Releasing, in one commit: bump `version:`, add the section here, commit, then
 `./release.sh tag` and `git push --tags origin`. A tag is not moved afterwards.
 
+## 1.6.1 — 2026-12-21
+
+- **The "session model" answer is passed by name.** The skill said that an
+  omitted model inherits the session's. That is not always so: in Claude Code,
+  `CLAUDE_CODE_SUBAGENT_MODEL` or the agent type's own file can set another
+  one. On one machine with the variable set to `sonnet`, 36 agents started
+  without `model` ran on Sonnet.
+- **Every option names an effort.** "Session model" had none, and neither did
+  "strongest for T5", so the controller had to guess it. The options are now
+  "session model, high" for reviewers, "session model, medium" for
+  implementers and "strongest, medium for T5".
+- **Tiers have model names in Claude Code**: strongest is `opus`, mid tier
+  `sonnet`, cheapest `haiku`. `fable` is used only when the user names it.
+  Without the names, one agent of two recommended Fable for the reviewers.
+- **The test for a finding does not cause a re-review.** A fix that added its
+  test in a file of its own "touched a file no finding named" and went to a
+  second review. A test file now counts only when the fix changes something
+  else in it.
+- Scenarios S1, S7, S10 and S11 pass on Opus 5.6. The new scenarios S12–S14
+  cover the three changes above.
+
 ## 1.6.0 — 2026-12-14
 
 - **The external-reviewer guard covers `claude -p` and runs in Codex.**

@@ -1,7 +1,7 @@
 ---
 name: review-budget
 description: Use when coordinating multi-task coding work with agents — running a plan task by task, reviewing each task, a final review, fix rounds — or a small change requested after such a run ended; when review, re-review and test cycles cost more wall-clock than the code; when the user has not said which models the reviewers and implementers get.
-version: "1.6.0"
+version: "1.6.1"
 ---
 
 # review-budget
@@ -30,26 +30,29 @@ an effort level:
 
 | Role | Options |
 |---|---|
-| reviewers | strongest, high (recommended) · strongest, medium · mid tier, high · session model |
-| implementers and testers | mid tier, medium (recommended) · mid tier, high · strongest, medium · session model |
+| reviewers | strongest, high (recommended) · strongest, medium · mid tier, high · session model, high |
+| implementers and testers | mid tier, medium (recommended) · mid tier, high · strongest, medium · session model, medium |
 | test-log reader | cheapest, low (recommended) · none — the controller reads the log |
 
 The mid tier fits a task built against a written spec. A migration,
 performance work or a large refactor fits the strongest tier, spec or not. A
 plan with such a task → the implementers' recommended option becomes "mid
-tier, medium; strongest for T5" with those tasks named, and the question says
-why. Effort above high costs about as much as the next tier up: offer it only
-when the user asks for it.
+tier, medium; strongest, medium for T5" with those tasks named, and the
+question says why. Effort above high costs about as much as the next tier up:
+offer it only when the user asks for it.
 
 | IDE | Ask with | Pass the answer as |
 |---|---|---|
-| Claude Code | `AskUserQuestion` | `model` and `effort` on every `Agent` call, values its schema lists. The answer is the explicit user request that `effort` requires |
+| Claude Code | `AskUserQuestion` | `model` and `effort` on every `Agent` call, values its schema lists: strongest is `opus`, mid tier `sonnet`, cheapest `haiku`; `fable` only when the user names it. The answer is the explicit user request that `effort` requires |
 | Codex | `request_user_input`; not listed this turn → one plain question, numbered options | `model` and `reasoning_effort` on every `spawn_agent` call |
 | Opencode | `question` | `model` on every `subagent` call as `providerID/modelID#variant`: the model and the variant nearest the chosen effort, both from the models tool, never guessed. The model lists no variants → say once that it runs at its default effort. The tool has no `model` parameter → say once that all agents run on the session model |
 
 The answer holds for the whole run; never ask again. It outranks any other
-rule for picking a model or effort per task, per size or per round. An omitted
-model or effort inherits the session's.
+rule for picking a model or effort per task, per size or per round. A "session
+model" answer is passed by name too — the model this session runs on, as the
+tool's schema lists it: an omitted `model` may resolve to another one (in
+Claude Code `CLAUDE_CODE_SUBAGENT_MODEL` or the agent type's own file). The
+schema does not list it → omit it and say so once.
 
 **Ledger.** One file outside version control, e.g.
 `<repo>/.git/review-budget/<run>.md`. It holds the models, the dependency
@@ -104,7 +107,8 @@ way to keep one warm → do not build one; save on the number of full runs.
    of their files and the hunks they name, and reads only those files.
 5. **Re-review predicate.** Re-review the fix only if its diff changes an
    interface other code consumes (signature, schema, persisted format, public
-   API) or touches a file no finding named. Otherwise the controller checks
+   API) or touches a file no finding named. A test file does not count when
+   all it gets is the test for a finding. Otherwise the controller checks
    it: each finding maps to a hunk, the full suite is green. A re-review goes
    by the rule of item 4: the same reviewer while its cache lives, else a
    fresh one with the findings and the diff of the fix.

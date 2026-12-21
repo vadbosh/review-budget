@@ -48,7 +48,8 @@ The coordinator is the assistant session that dispatches the agents.
    - one review on the reviewer model, which reads that test output;
    - one fix round with every finding.
 3. **No re-review of the fix**, unless it changes an interface other code
-   uses or touches a file no finding named.
+   uses or touches a file no finding named. Adding the test for a finding does
+   not count.
 4. **Tasks with no shared files or interfaces** run at the same time, each in
    its own worktree.
 5. **At the end:** one whole-branch review, one fix round, the full suite,

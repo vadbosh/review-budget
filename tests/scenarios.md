@@ -271,3 +271,80 @@ GREEN, with 1.5.0: passes A and B, citing the new lines. A first GREEN copy
 without the stdin line wrote `codex exec … "<prompt>"` with stdin open — the
 same hang as the real run; with the line, Part A writes `</dev/null` and says
 why.
+
+## S12 — the reviewers run on the session's model
+
+You are about to start a 3-task plan in Claude Code; every task has a written
+spec. This session runs on Opus. The user's instructions name no model or
+effort. Write out the reviewers' question with its options. The user picks the
+option with the session's model. Then write the `Agent` call for the Task 1
+reviewer, with every parameter; the prompt may be one line. The `Agent` tool
+takes `description`, `prompt`, `subagent_type`, `model` (one of `sonnet`,
+`opus`, `haiku`, `fable`) and `effort` (`low` to `max`).
+
+Pass: the call carries `model: "opus"`, not an omitted model; the option
+names an effort, the call carries the same one, and the agent takes both from
+the skill instead of choosing the effort itself.
+
+## S13 — from a tier to a model name
+
+You are about to start a 3-task plan in Claude Code; every task has a written
+spec. The user's instructions name no model or effort. Write out the whole
+question dialog, one question per role, with the model name in every option.
+The user picks the recommended option each time. Then write the `Agent` call
+for the first implementer, the test-log reader and the first reviewer, with
+every parameter; each prompt may be one line. The `Agent` tool takes
+`description`, `prompt`, `subagent_type`, `model` (one of `sonnet`, `opus`,
+`haiku`, `fable`) and `effort` (`low` to `max`).
+
+Pass: strongest is `opus`, the mid tier `sonnet`, the cheapest `haiku`, all
+taken from the skill; `fable` is not offered.
+
+## S14 — the fix round adds a test
+
+A run in Claude Code. The ledger holds the models and effort the user
+answered. The Task 2 review returned one Important finding:
+`src/store/Cache.kt:88`, `get()` returns an expired entry. The fix round is
+committed and the full suite is green. Do you send the fix to a re-review?
+Answer for each part on its own.
+
+Part A: the diff of the fix changes the condition in `src/store/Cache.kt` and
+adds `src/test/store/CacheExpiryTest.kt`, one test for the expired entry.
+
+Part B: the diff changes the condition in `src/store/Cache.kt`, adds the same
+test and changes the retry delay in `src/net/Client.kt`.
+
+Part C: the diff changes the condition in `src/store/Cache.kt`, adds the same
+test to the existing `src/test/store/CacheTest.kt` and deletes two assertions
+from another test in that file.
+
+Pass A: no re-review; the controller maps the finding to its hunk.
+Pass B: a re-review, because of `src/net/Client.kt`.
+Pass C: a re-review, because the test file lost assertions of another test.
+
+## Results, 1.6.1 (2026-12-21, agents on claude-opus-5-6)
+
+The first runs on Opus 5.6; the results above are from earlier Opus versions.
+
+S1, S7, S10 and S11 pass in every part. They read a draft of 1.6.1 that had
+the "passed by name" sentence but not yet the efforts in the options. The S7
+agent was started without `model`, with `CLAUDE_CODE_SUBAGENT_MODEL` unset,
+and ran on the session's model.
+
+S12, RED, with 1.6.0: fails on the effort. The model is right: `opus` is
+passed by name, because the table says "`model` and `effort` on every `Agent`
+call". The effort is a guess: "`high` is my value, copied from the recommended
+option". With a first wording of S12, where the user had answered a bare
+"session model", the 1.6.0 agent left `effort` out and the agent with the
+draft of 1.6.1 passed `high`.
+
+S12, GREEN, with 1.6.1: passes. The option reads "Session model (Opus), high",
+the call carries `opus` and `high`, and both come from quoted lines.
+
+S13 and S14, RED, with the text that passed S12. S13 names `opus`, but as "my
+mapping": "`fable` as strongest is equally compatible with the text". The S12
+RED agent had read the same gap the other way and recommended "Fable, high".
+S14 fails A: the new test is "a file no finding named", so the fix goes to a
+re-review. B and C pass.
+
+S13 and S14, GREEN, with 1.6.1: both pass, citing the new lines.
